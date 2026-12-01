@@ -1,4 +1,5 @@
 import { StockfishClient } from "./stockfish-client.js";
+import { getTheoreticalOpening } from "./opening-book.js";
 
 const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -17,6 +18,7 @@ export class GameAnalysis {
     try {
       const { game, moves, positions } = readGame(pgn);
       const headers = game.getHeaders();
+      const standardStartPosition = new ChessJS.Chess().fen();
       this.onProgress({ phase: "engine", current: 0, total: moves.length });
       await this.engine.init();
       const evaluations = [];
@@ -45,9 +47,30 @@ export class GameAnalysis {
         );
         const accuracy = clamp(103.1668 * Math.exp(-0.04354 * winChanceLoss) - 3.1669, 0, 100);
         const sacrificed = materialSacrificed(positions[index], before.pv, color);
-        const brilliant = isBest && loss <= 0.15 && after.score * sign >= 0.5
-          && sacrificed >= 2.5 && gap >= 0.8;
-        const label = classifyMove(loss, isBest, brilliant);
+        const scoreAfterBest = before.score * sign;
+        const scoreAfterPlayedMove = after.score * sign;
+        const previousOpponentLoss = index === 0
+          ? 0
+          : clampLoss((evaluations[index - 1].score - before.score) * -sign);
+        const theoreticalOpening = positions[0] === standardStartPosition
+          ? getTheoreticalOpening(moves, index)
+          : null;
+        const brilliant = isBest && loss <= 0.1 && scoreAfterPlayedMove >= -0.3
+          && sacrificed >= 3 && gap >= 0.8;
+        const veryGood = isBest && loss <= 0.15 && (
+          (index > 0 && evaluations[index - 1].score * sign <= -1.5 && scoreAfterBest >= -0.5)
+          || (scoreAfterBest <= 0.5 && gap >= 1.5)
+        );
+        const missedOpportunity = index > 0 && previousOpponentLoss >= 0.6
+          && scoreAfterBest >= 1.2 && scoreAfterPlayedMove <= 0.4 && loss >= 0.6;
+        const label = classifyMove({
+          loss,
+          isBest,
+          brilliant,
+          veryGood,
+          theoretical: Boolean(theoreticalOpening),
+          missedOpportunity
+        });
         const item = {
           index,
           number: Math.floor(index / 2) + 1,
@@ -62,8 +85,9 @@ export class GameAnalysis {
           bestMove,
           bestMoveSan,
           isBest,
+          theoreticalOpening,
           label,
-          tip: moveTip(label, move, isBest, bestMoveSan)
+          tip: moveTip(label, move, bestMoveSan, theoreticalOpening)
         };
         this.onMove(item);
         return item;
@@ -118,18 +142,24 @@ function readGame(pgn) {
   return { game, moves, positions };
 }
 
-function classifyMove(loss, isBest, brilliant) {
+function classifyMove({ loss, isBest, brilliant, veryGood, theoretical, missedOpportunity }) {
   if (brilliant) return "Brillant";
-  if (isBest && loss <= 0.1) return "Meilleur coup";
-  if (loss <= 0.1) return "Excellent";
-  if (loss <= 0.3) return "Très bon";
+  if (veryGood) return "Très bon coup";
+  if (isBest) return "Meilleur";
+  if (loss <= 0.15) return "Excellent";
+  if (loss <= 0.35) return "Bon";
+  if (theoretical && loss <= 0.6) return "Théorique";
   if (loss <= 0.6) return "Imprécision";
+  if (missedOpportunity) return "Occasion manquée";
   if (loss <= 1.2) return "Erreur";
   return "Gaffe";
 }
 
-function moveTip(label, move, isBest, bestMoveSan) {
-  if (label === "Brillant") return "Un coup précis qui accepte un sacrifice matériel pour conserver un avantage.";
+function moveTip(label, move, bestMoveSan, theoreticalOpening) {
+  if (label === "Brillant") return "Un sacrifice validé par le moteur : la compensation tactique ou positionnelle maintient l'équilibre ou l'avantage.";
+  if (label === "Très bon coup") return "Coup critique : il trouve une ressource difficile, souvent la seule qui sauve ou redresse la position.";
+  if (label === "Théorique") return `Coup répertorié dans une ligne d'ouverture${theoreticalOpening ? ` (${theoreticalOpening})` : ""}.`;
+  if (label === "Occasion manquée") return `L'adversaire vient de laisser passer une occasion. ${bestMoveSan ? `${bestMoveSan} conservait un avantage décisif.` : "Une suite plus forte permettait de prendre un avantage décisif."}`;
   if (label === "Gaffe") {
     return `Ce coup laisse échapper une grande partie de l'avantage. ${bestMoveSan ? `Le moteur recommande ${bestMoveSan} ;` : "Avant de jouer,"} cherchez les menaces adverses et les pièces en prise.`;
   }
@@ -139,10 +169,12 @@ function moveTip(label, move, isBest, bestMoveSan) {
   if (label === "Imprécision") {
     return `Le coup reste jouable, mais ${bestMoveSan ? `${bestMoveSan} conservait mieux la position.` : "une option plus forte était disponible."}`;
   }
-  if (isBest && move.captured) return "Meilleur coup : vous gagnez du matériel tout en conservant la meilleure évaluation.";
-  if (isBest && move.san.includes("+")) return "Meilleur coup : l'échec est le choix le plus précis dans cette position.";
-  if (isBest && (move.san === "O-O" || move.san === "O-O-O")) return "Meilleur coup : le roque met le roi à l'abri et active la tour.";
-  if (isBest) return "Le moteur confirme ce coup comme le meilleur choix de la position.";
+  if (label === "Meilleur" && move.captured) return "Le moteur confirme ce coup comme le meilleur choix et vous gagnez du matériel.";
+  if (label === "Meilleur" && move.san.includes("+")) return "Le moteur confirme cet échec comme le meilleur choix dans la position.";
+  if (label === "Meilleur" && (move.san === "O-O" || move.san === "O-O-O")) return "Le moteur confirme ce roque comme le meilleur choix : le roi se met à l'abri et la tour s'active.";
+  if (label === "Meilleur") return "Le moteur considère ce coup comme le meilleur choix dans la position.";
+  if (label === "Excellent") return `Coup presque aussi bon que le meilleur : il conserve l'essentiel de la position.${bestMoveSan ? ` Le moteur préférait ${bestMoveSan}.` : ""}`;
+  if (label === "Bon") return `Coup correct qui détériore peu la position, mais ${bestMoveSan ? `${bestMoveSan} était meilleur.` : "une meilleure possibilité existait."}`;
   if (move.captured) return `Après cette prise, vérifiez si la pièce peut être reprise. ${bestMoveSan ? `Le moteur préférait ${bestMoveSan}.` : ""}`.trim();
   if (move.san.includes("+")) return `L'échec force une réponse, mais ${bestMoveSan ? `${bestMoveSan} était plus précis.` : "vérifiez les cases de fuite du roi."}`;
   if (bestMoveSan) return `Le moteur préférait ${bestMoveSan}. Comparez les menaces créées et les pièces protégées dans les deux variantes.`;

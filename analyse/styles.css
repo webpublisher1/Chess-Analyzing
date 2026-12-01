@@ -151,12 +151,15 @@ h2 { margin: 4px 0 0; font: 700 15px var(--display); letter-spacing: -.3px; }
 .summary-breakdown { display: flex; gap: 5px; flex-wrap: wrap; }
 .summary-chip { display: inline-flex; gap: 4px; align-items: center; padding: 4px 6px; border-radius: 4px; background: #292e29; color: #abb4a8; font-size: 9px; }
 .summary-chip strong { color: var(--text); }
-.summary-chip.tag-brilliant { background: #183e3c; color: #6de0d0; }
+.summary-chip.tag-brilliant { background: #153740; color: #72e8ff; }
+.summary-chip.tag-very-good { background: #233451; color: #6495ed; }
 .summary-chip.tag-best { background: #2c3822; color: #c4f06b; }
-.summary-chip.tag-excellent { background: #263a27; color: #98d488; }
-.summary-chip.tag-good { background: #29322a; color: #a8ba9e; }
+.summary-chip.tag-excellent { background: #193b2a; color: #56d68b; }
+.summary-chip.tag-good { background: #293b2b; color: #b7e5a5; }
+.summary-chip.tag-book { background: #3b2a1c; color: #c28a58; }
 .summary-chip.tag-inaccuracy { background: #3d3921; color: #e1cc70; }
 .summary-chip.tag-mistake { background: #49301e; color: #eea264; }
+.summary-chip.tag-missed { background: #4a2d24; color: #ffad76; }
 .summary-chip.tag-blunder { background: #482526; color: #ee8785; }
 .move-list { max-height: 365px; overflow: auto; padding: 8px; scrollbar-color: #444c43 transparent; scrollbar-width: thin; }
 .move-row { display: grid; grid-template-columns: 33px minmax(0, 1fr) minmax(0, 1fr); align-items: center; min-height: 39px; border-radius: 5px; }
@@ -167,12 +170,17 @@ h2 { margin: 4px 0 0; font: 700 15px var(--display); letter-spacing: -.3px; }
 .move-cell.active { background: #343c30; box-shadow: inset 0 0 0 1px #85974c66; }
 .move-tag, .square-annotation { display: grid; flex: 0 0 19px; width: 19px; height: 19px; place-items: center; padding: 0; border: 1px solid #11131280; border-radius: 50%; font: 700 9px/1 var(--font); text-align: center; white-space: nowrap; }
 .square-annotation { position: absolute; top: 2px; right: 2px; z-index: 2; flex-basis: auto; width: clamp(14px, 2.4vw, 21px); height: clamp(14px, 2.4vw, 21px); font-size: clamp(7px, 1.2vw, 10px); box-shadow: 0 1px 3px #0008; }
-.tag-brilliant { background: #183e3c; color: #6de0d0; }
+.move-category-icon { display: block; width: 12px; height: 12px; }
+.square-annotation .move-category-icon { width: 10px; height: 10px; }
+.tag-brilliant { background: #153740; color: #72e8ff; }
+.tag-very-good { background: #233451; color: #6495ed; }
 .tag-best { background: #2c3822; color: #c4f06b; }
-.tag-excellent { background: #263a27; color: #98d488; }
-.tag-good { background: #29322a; color: #a8ba9e; }
+.tag-excellent { background: #193b2a; color: #56d68b; }
+.tag-good { background: #293b2b; color: #b7e5a5; }
+.tag-book { background: #3b2a1c; color: #c28a58; }
 .tag-inaccuracy { background: #3d3921; color: #e1cc70; }
 .tag-mistake { background: #49301e; color: #eea264; }
+.tag-missed { background: #4a2d24; color: #ffad76; }
 .tag-blunder { background: #482526; color: #ee8785; }
 .move-eval { margin-left: auto; color: #747d74; font: 9px var(--font); font-variant-numeric: tabular-nums; }
 .empty-state { min-height: 255px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 25px; color: #838c82; text-align: center; }
@@ -182,9 +190,14 @@ h2 { margin: 4px 0 0; font: 700 15px var(--display); letter-spacing: -.3px; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px 13px; padding: 12px 14px; border-top: 1px solid var(--line); color: #859084; font-size: 9px; }
 .legend span { display: inline-flex; gap: 5px; align-items: center; }
 .legend-dot { width: 6px; height: 6px; }
-.legend-dot.brilliant { background: #6de0d0; }
-.legend-dot.excellent { background: #98d488; }
+.legend-dot.brilliant { background: #72e8ff; }
+.legend-dot.very-good { background: #8db4ff; }
+.legend-dot.best { background: #c4f06b; }
+.legend-dot.excellent { background: #56d68b; }
+.legend-dot.good { background: #b7e5a5; }
+.legend-dot.book { background: #c28a58; }
 .legend-dot.inaccuracy { background: #e1cc70; }
+.legend-dot.mistake, .legend-dot.missed { background: #eea264; }
 .legend-dot.blunder { background: #ee8785; }
 .page-footer { display: flex; gap: 7px; align-items: center; margin-top: 19px; color: #717a71; font-size: 10px; }
 .page-footer strong { color: #9ba498; font-weight: 600; }

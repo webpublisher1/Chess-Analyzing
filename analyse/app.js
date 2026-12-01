@@ -296,7 +296,18 @@ function addAnnotationToCell(cell, move) {
 }
 
 function renderSummary(moves) {
-  const categories = ["Brillant", "Meilleur coup", "Excellent", "Très bon", "Imprécision", "Erreur", "Gaffe"];
+  const categories = [
+    "Brillant",
+    "Très bon coup",
+    "Meilleur",
+    "Excellent",
+    "Bon",
+    "Théorique",
+    "Imprécision",
+    "Erreur",
+    "Occasion manquée",
+    "Gaffe"
+  ];
   const summary = $("#annotation-summary");
   for (const [color, breakdownId, accuracyId] of [
     ["w", "#white-breakdown", "#white-accuracy"],
@@ -481,11 +492,12 @@ function formatEval(score, color) {
 function moveSymbol(label) {
   return ({
     "Brillant": "!!",
-    "Meilleur coup": "★",
-    "Excellent": "!",
-    "Très bon": "✓",
+    "Très bon coup": "!",
+    "Meilleur": "★",
+    "Bon": "✓",
     "Imprécision": "?!",
     "Erreur": "?",
+    "Occasion manquée": "×",
     "Gaffe": "??"
   })[label] || "✓";
 }
@@ -493,20 +505,56 @@ function moveSymbol(label) {
 function createMoveBadge(move, className = "move-tag") {
   const badge = document.createElement("span");
   badge.className = `${className} ${tagClass(move.label)}`;
-  badge.textContent = moveSymbol(move.label);
+  const icon = categoryIcon(move.label);
+  if (icon) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "move-category-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", icon.path);
+    if (icon.stroke) {
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+    } else {
+      path.setAttribute("fill", "currentColor");
+    }
+    svg.append(path);
+    badge.append(svg);
+  } else {
+    badge.textContent = moveSymbol(move.label);
+  }
   badge.setAttribute("aria-label", move.label);
   badge.title = `${move.label} : ${move.tip}`;
   return badge;
 }
 
+function categoryIcon(label) {
+  return ({
+    "Excellent": {
+      path: "M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"
+    },
+    "Théorique": {
+      path: "M3 5.5A2.5 2.5 0 0 1 5.5 3H21v17H5.5A2.5 2.5 0 0 0 3 22V5.5ZM3 18.5c.6-.6 1.5-1 2.5-1H21M8 3v14",
+      stroke: true
+    }
+  })[label] || null;
+}
+
 function tagClass(label) {
   return ({
     "Brillant": "tag-brilliant",
-    "Meilleur coup": "tag-best",
+    "Très bon coup": "tag-very-good",
+    "Meilleur": "tag-best",
     "Excellent": "tag-excellent",
-    "Très bon": "tag-good",
+    "Bon": "tag-good",
+    "Théorique": "tag-book",
     "Imprécision": "tag-inaccuracy",
     "Erreur": "tag-mistake",
+    "Occasion manquée": "tag-missed",
     "Gaffe": "tag-blunder"
   })[label] || "tag-good";
 }

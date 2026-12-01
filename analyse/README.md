@@ -20,9 +20,9 @@ Ouvrez ensuite [http://localhost:8000/analyse/](http://localhost:8000/analyse/).
 - La barre indique l'évaluation du point de vue des Blancs et la flèche montre le meilleur coup dans la position sélectionnée.
 - Les bilans affichent la précision estimée et le décompte des catégories séparément pour les Blancs et les Noirs.
 - Cliquez sur un coup ou utilisez les flèches du clavier pour parcourir la partie.
-- Les annotations de coups sont affichées sous forme de pastilles symboliques : ★ meilleur coup, !! brillant, ! excellent, ✓ très bon, ?! imprécision, ? erreur et ?? gaffe. Après analyse, la pastille du dernier coup apparaît aussi dans le coin supérieur droit de sa case.
+- Les annotations utilisent cette hiérarchie : brillant (!!, cyan), très bon coup (!, bleu), meilleur (★, vert), excellent (pouce vert), bon (✓, vert pâle), théorique (livre brun), imprécision (?!, jaune), erreur (?, orange), occasion manquée (croix orange) et gaffe (??, rouge). Après analyse, la pastille du dernier coup apparaît aussi dans le coin supérieur droit de sa case.
 
-Les annotations et la précision sont des estimations dépendantes de la profondeur de recherche. La mention « brillant » est une heuristique basée sur un sacrifice matériel et l'écart entre les meilleures lignes ; elle n'est pas une étiquette officielle de Chess.com.
+Les annotations et la précision sont des estimations dépendantes de la profondeur de recherche. « Brillant », « très bon coup » et « occasion manquée » reposent sur des heuristiques du moteur. La détection théorique s'appuie sur une liste locale de lignes d'ouverture courantes, qui n'est pas exhaustive. Ces catégories ne sont pas des étiquettes officielles de Chess.com.
 
 ## Déploiement
 
