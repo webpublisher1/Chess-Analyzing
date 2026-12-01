@@ -1,0 +1,433 @@
+import { GameAnalysis } from "./analysis.js";
+import { findRecentGames } from "./game-sources.js";
+
+const $ = (selector) => document.querySelector(selector);
+const boardElement = $("#chessboard");
+const moveListElement = $("#move-list");
+const pgnInput = $("#pgn-input");
+const loadPgnButton = $("#load-pgn");
+const analyzeButton = $("#analyze-game");
+const toastElement = $("#toast");
+
+let currentGame = null;
+let currentPgn = "";
+let analysis = null;
+let activeIndex = 0;
+let flipped = false;
+let toastTimer;
+let foundGames = [];
+
+initializeFromExtension();
+drawBoard(new ChessJS.Chess().board());
+
+$("#tab-pgn").addEventListener("click", () => selectSource("pgn"));
+$("#tab-online").addEventListener("click", () => selectSource("online"));
+loadPgnButton.addEventListener("click", loadPgn);
+analyzeButton.addEventListener("click", analyzeGame);
+$("#find-games").addEventListener("click", searchGames);
+$("#username").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") searchGames();
+});
+$("#load-online-game").addEventListener("click", loadOnlineGame);
+$("#first-move").addEventListener("click", () => showPosition(0));
+$("#previous-move").addEventListener("click", () => showPosition(activeIndex - 1));
+$("#next-move").addEventListener("click", () => showPosition(activeIndex + 1));
+$("#last-move").addEventListener("click", () => showPosition(currentGame?.moves.length || 0));
+$("#flip-board").addEventListener("click", () => {
+  flipped = !flipped;
+  renderCurrentPosition();
+});
+$("#cancel-analysis").addEventListener("click", () => {
+  analysis?.cancel();
+  setProgress("Annulation…", 0, 1);
+});
+moveListElement.addEventListener("click", (event) => {
+  const cell = event.target.closest("[data-move-index]");
+  if (cell) showPosition(Number(cell.dataset.moveIndex) + 1);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.target.matches("textarea, input, select")) return;
+  if (event.key === "ArrowLeft") showPosition(activeIndex - 1);
+  if (event.key === "ArrowRight") showPosition(activeIndex + 1);
+});
+
+function selectSource(source) {
+  const isPgn = source === "pgn";
+  $("#tab-pgn").classList.toggle("active", isPgn);
+  $("#tab-online").classList.toggle("active", !isPgn);
+  $("#tab-pgn").setAttribute("aria-selected", String(isPgn));
+  $("#tab-online").setAttribute("aria-selected", String(!isPgn));
+  $("#source-pgn").hidden = !isPgn;
+  $("#source-online").hidden = isPgn;
+  $("#source-pgn").classList.toggle("hidden", !isPgn);
+  $("#source-online").classList.toggle("hidden", isPgn);
+}
+
+function initializeFromExtension() {
+  const parameters = new URLSearchParams(location.hash.slice(1));
+  if (parameters.get("source") !== "extension") return;
+  history.replaceState(null, "", `${location.pathname}${location.search}`);
+
+  const platform = parameters.get("platform");
+  if (platform === "lichess" || platform === "chesscom") {
+    $("#platform").value = platform;
+  }
+  const username = parameters.get("username");
+  if (username) $("#username").value = username;
+  selectSource("online");
+}
+
+function loadPgn() {
+  if (!pgnInput.value.trim()) {
+    showToast("Collez d'abord une partie au format PGN.", true);
+    return;
+  }
+  try {
+    setGame(pgnInput.value);
+    showToast("Partie chargée. Vous pouvez lancer l'analyse.");
+  } catch (error) {
+    showToast(`PGN invalide : ${error.message}`, true);
+  }
+}
+
+async function searchGames() {
+  const button = $("#find-games");
+  const platform = $("#platform").value;
+  button.disabled = true;
+  button.textContent = "…";
+  try {
+    foundGames = await findRecentGames(platform, $("#username").value);
+    const select = $("#games-list");
+    select.replaceChildren();
+    for (const [index, game] of foundGames.entries()) {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = game.label;
+      select.append(option);
+    }
+    select.disabled = foundGames.length === 0;
+    $("#load-online-game").disabled = foundGames.length === 0;
+    if (foundGames.length === 0) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Aucune partie récente avec coups PGN";
+      select.append(option);
+      showToast("Aucune partie publique récente n'a été trouvée.", true);
+    } else {
+      showToast(`${foundGames.length} partie${foundGames.length > 1 ? "s" : ""} trouvée${foundGames.length > 1 ? "s" : ""}.`);
+    }
+  } catch (error) {
+    showToast(error.message || "Impossible de récupérer les parties.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "↵";
+  }
+}
+
+function loadOnlineGame() {
+  const selected = foundGames[Number($("#games-list").value)];
+  if (!selected) {
+    showToast("Choisissez une partie dans la liste.", true);
+    return;
+  }
+  try {
+    setGame(selected.pgn);
+    pgnInput.value = selected.pgn;
+    showToast("Partie importée. Elle est maintenant prête à être analysée.");
+  } catch (error) {
+    showToast(`Impossible de charger cette partie : ${error.message}`, true);
+  }
+}
+
+function setGame(pgn) {
+  if (analysis) analysis.cancel();
+  analyzeButton.disabled = Boolean(analysis);
+  const game = new ChessJS.Chess();
+  game.loadPgn(pgn);
+  const history = game.history({ verbose: true });
+  if (history.length === 0) throw new Error("le PGN ne contient aucun coup");
+  const headers = game.getHeaders();
+  const startFen = headers.SetUp === "1" && headers.FEN ? headers.FEN : undefined;
+  const replay = new ChessJS.Chess(startFen);
+  const positions = [replay.fen()];
+  const moves = [];
+  for (const move of history) {
+    moves.push({ ...move });
+    replay.move({ from: move.from, to: move.to, promotion: move.promotion });
+    positions.push(replay.fen());
+  }
+
+  currentPgn = pgn;
+  currentGame = {
+    headers,
+    moves,
+    positions,
+    white: headers.White || "Blancs",
+    black: headers.Black || "Noirs",
+    result: headers.Result || "*",
+    annotations: []
+  };
+  activeIndex = 0;
+  moveListElement.replaceChildren();
+  renderMoveList();
+  renderGameInfo();
+  renderCurrentPosition();
+  $("#move-total").textContent = `${moves.length} demi-coups`;
+  $("#annotation-summary").classList.add("hidden");
+  analyzeButton.disabled = Boolean(analysis);
+  $("#progress-wrap").classList.add("hidden");
+}
+
+async function analyzeGame() {
+  if (!currentPgn || analysis) return;
+  analysis = new GameAnalysis({
+    onProgress: updateProgress,
+    onMove: appendAnnotation,
+    onComplete: completeAnalysis,
+    onError: (error) => {
+      if (error.name !== "AbortError") showToast(error.message || "L'analyse a échoué.", true);
+    }
+  });
+  analyzeButton.disabled = true;
+  analyzeButton.innerHTML = '<span class="sparkle" aria-hidden="true">✳</span> Analyse en cours…';
+  moveListElement.replaceChildren();
+  $("#annotation-summary").classList.add("hidden");
+  $("#progress-wrap").classList.remove("hidden");
+  try {
+    await analysis.run(currentPgn);
+  } catch (error) {
+    if (error.name === "AbortError") {
+      showToast("Analyse annulée.");
+    } else {
+      showToast(error.message || "L'analyse a échoué.", true);
+      renderMoveList();
+    }
+  } finally {
+    analysis = null;
+    analyzeButton.disabled = false;
+    analyzeButton.innerHTML = '<span class="sparkle" aria-hidden="true">✳</span> Analyser la partie';
+    $("#progress-wrap").classList.add("hidden");
+    $("#cancel-analysis").disabled = false;
+  }
+}
+
+function updateProgress({ phase, current, total }) {
+  const percentage = phase === "engine" ? 0 : Math.round((current / total) * 100);
+  setProgress(
+    phase === "engine" ? "Initialisation de Stockfish…" : `Analyse de la position ${Math.min(current + 1, total)} sur ${total}…`,
+    percentage,
+    100
+  );
+}
+
+function setProgress(label, current, total) {
+  const percentage = total ? Math.round((current / total) * 100) : 0;
+  $("#progress-label").textContent = label;
+  $("#progress-count").textContent = `${percentage}%`;
+  $("#progress-fill").style.width = `${percentage}%`;
+}
+
+function appendAnnotation(move) {
+  currentGame.annotations[move.index] = move;
+  const cells = moveListElement.querySelectorAll(`[data-move-index="${move.index}"]`);
+  for (const cell of cells) {
+    cell.classList.add("annotated");
+    const tag = document.createElement("span");
+    tag.className = `move-tag ${tagClass(move.label)}`;
+    tag.textContent = shortLabel(move.label);
+    tag.title = move.tip;
+    cell.append(tag);
+    const evalText = document.createElement("span");
+    evalText.className = "move-eval";
+    evalText.textContent = formatEval(move.evalAfter, move.color);
+    evalText.title = move.tip;
+    cell.append(evalText);
+  }
+  const moveCell = moveListElement.querySelector(`.move-cell[data-move-index="${move.index}"]`);
+  if (moveCell) moveCell.title = move.tip;
+  if (activeIndex === move.index + 1) renderCurrentPosition();
+}
+
+function completeAnalysis(result) {
+  currentGame.annotations = result.moves;
+  renderMoveList();
+  renderCurrentPosition();
+  renderSummary(result.moves);
+  showToast("Analyse terminée. Sélectionnez un coup pour revoir la position et son conseil.");
+}
+
+function renderMoveList() {
+  if (!currentGame) return;
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < currentGame.moves.length; index += 2) {
+    const row = document.createElement("div");
+    row.className = "move-row";
+    const number = document.createElement("span");
+    number.className = "move-number";
+    number.textContent = `${Math.floor(index / 2) + 1}.`;
+    row.append(number);
+    for (const moveIndex of [index, index + 1]) {
+      const move = currentGame.moves[moveIndex];
+      if (!move) continue;
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = `move-cell${activeIndex === moveIndex + 1 ? " active" : ""}`;
+      cell.dataset.moveIndex = String(moveIndex);
+      const san = document.createElement("span");
+      san.className = "move-san";
+      san.textContent = move.san;
+      cell.append(san);
+      const annotation = currentGame.annotations[moveIndex];
+      if (annotation) addAnnotationToCell(cell, annotation);
+      row.append(cell);
+    }
+    fragment.append(row);
+  }
+  moveListElement.replaceChildren(fragment);
+}
+
+function addAnnotationToCell(cell, move) {
+  cell.classList.add("annotated");
+  cell.title = move.tip;
+  const tag = document.createElement("span");
+  tag.className = `move-tag ${tagClass(move.label)}`;
+  tag.textContent = shortLabel(move.label);
+  tag.title = move.tip;
+  const evalText = document.createElement("span");
+  evalText.className = "move-eval";
+  evalText.textContent = formatEval(move.evalAfter, move.color);
+  evalText.title = move.tip;
+  cell.append(tag, evalText);
+}
+
+function renderSummary(moves) {
+  const counts = new Map();
+  for (const move of moves) counts.set(move.label, (counts.get(move.label) || 0) + 1);
+  const summary = $("#annotation-summary");
+  summary.replaceChildren();
+  for (const label of ["Brillant", "Meilleur coup", "Excellent", "Imprécision", "Erreur", "Gaffe"]) {
+    if (!counts.has(label)) continue;
+    const chip = document.createElement("span");
+    chip.className = "summary-chip";
+    const count = document.createElement("strong");
+    count.textContent = String(counts.get(label));
+    chip.append(count, document.createTextNode(` ${label.toLowerCase()}`));
+    summary.append(chip);
+  }
+  summary.classList.remove("hidden");
+}
+
+function showPosition(index) {
+  if (!currentGame) return;
+  activeIndex = Math.max(0, Math.min(currentGame.moves.length, index));
+  renderMoveList();
+  renderCurrentPosition();
+}
+
+function renderCurrentPosition() {
+  if (!currentGame) {
+    drawBoard(new ChessJS.Chess().board());
+    return;
+  }
+  const position = new ChessJS.Chess(currentGame.positions[activeIndex]);
+  const lastMove = currentGame.moves[activeIndex - 1];
+  drawBoard(position.board(), lastMove);
+  $("#move-counter").textContent = `${activeIndex} / ${currentGame.moves.length}`;
+  $("#previous-move").disabled = activeIndex <= 0;
+  $("#next-move").disabled = activeIndex >= currentGame.moves.length;
+  const annotation = currentGame.annotations[activeIndex - 1];
+  const advice = $("#move-advice");
+  if (annotation) {
+    advice.replaceChildren();
+    const title = document.createElement("strong");
+    title.textContent = `${annotation.label} · ${annotation.san}`;
+    advice.append(title, document.createTextNode(annotation.tip));
+    advice.classList.remove("hidden");
+  } else {
+    advice.classList.add("hidden");
+  }
+}
+
+function drawBoard(board, lastMove = null) {
+  const fragment = document.createDocumentFragment();
+  const rows = flipped ? [...board].reverse() : board;
+  const pieceSymbols = {
+    wk: "♔", wq: "♕", wr: "♖", wb: "♗", wn: "♘", wp: "♙",
+    bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "♟"
+  };
+  for (const [rowIndex, row] of rows.entries()) {
+    const squares = flipped ? [...row].reverse() : row;
+    for (const [columnIndex, piece] of squares.entries()) {
+      const square = document.createElement("div");
+      const isLight = (rowIndex + columnIndex) % 2 === 0;
+      square.className = `square ${isLight ? "light" : "dark"}`;
+      const rank = flipped ? rowIndex + 1 : 8 - rowIndex;
+      const file = String.fromCharCode((flipped ? 7 - columnIndex : columnIndex) + 97);
+      const squareName = `${file}${rank}`;
+      if (lastMove && (lastMove.from === squareName || lastMove.to === squareName)) {
+        square.classList.add("last-move");
+      }
+      if (piece) {
+        square.textContent = pieceSymbols[`${piece.color}${piece.type}`];
+        square.classList.add(piece.color === "w" ? "piece-white" : "piece-black");
+      }
+      fragment.append(square);
+    }
+  }
+  boardElement.replaceChildren(fragment);
+  boardElement.setAttribute("aria-label", `Position après ${activeIndex} demi-coups`);
+  const files = flipped ? "hgfedcba" : "abcdefgh";
+  const ranks = flipped ? "12345678" : "87654321";
+  $(".file-labels").replaceChildren(...[...files].map((file) => textNode("span", file)));
+  $(".rank-labels").replaceChildren(...[...ranks].map((rank) => textNode("span", rank)));
+}
+
+function renderGameInfo() {
+  $("#white-name").textContent = currentGame.white;
+  $("#black-name").textContent = currentGame.black;
+  $("#white-detail").textContent = currentGame.headers.WhiteElo ? `${currentGame.headers.WhiteElo} Elo` : "Joueur blanc";
+  $("#black-detail").textContent = currentGame.headers.BlackElo ? `${currentGame.headers.BlackElo} Elo` : "Joueur noir";
+  $("#game-result").textContent = currentGame.result === "*" ? "—" : currentGame.result.replace("1/2", "½");
+  const meta = [currentGame.headers.Event, currentGame.headers.Date, currentGame.headers.Site].filter(Boolean);
+  $("#game-meta").textContent = meta.join(" · ").toUpperCase() || "PARTIE IMPORTÉE";
+}
+
+function formatEval(score, color) {
+  const perspective = color === "w" ? score : -score;
+  if (Math.abs(perspective) >= 9900) return perspective > 0 ? "M+" : "M−";
+  return `${perspective > 0 ? "+" : ""}${perspective.toFixed(1)}`;
+}
+
+function shortLabel(label) {
+  return ({
+    "Meilleur coup": "Meilleur",
+    "Très bon": "Très bon",
+    "Imprécision": "Imprécision"
+  })[label] || label;
+}
+
+function tagClass(label) {
+  return ({
+    "Brillant": "tag-brilliant",
+    "Meilleur coup": "tag-best",
+    "Excellent": "tag-excellent",
+    "Très bon": "tag-good",
+    "Imprécision": "tag-inaccuracy",
+    "Erreur": "tag-mistake",
+    "Gaffe": "tag-blunder"
+  })[label] || "tag-good";
+}
+
+function textNode(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function showToast(message, isError = false) {
+  toastElement.textContent = message;
+  toastElement.classList.toggle("error", isError);
+  toastElement.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastElement.classList.add("hidden"), 4500);
+}

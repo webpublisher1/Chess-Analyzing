@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "Échiquier — analyse de parties",
+  "version": "1.3.0",
+  "description": "Analysez vos parties avec Stockfish et importez vos parties publiques.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://lichess.org/*",
+    "https://chess.com/*",
+    "https://www.chess.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Ouvrir l'analyse de parties"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lichess.org/*",
+        "https://chess.com/*",
+        "https://www.chess.com/*"
+      ],
+      "js": [
+        "lib/chess.bundle.js",
+        "engine.js",
+        "content.js"
+      ],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "engine/stockfish-19-lite-single.js",
+        "engine/stockfish-19-lite-single.wasm"
+      ],
+      "matches": [
+        "https://lichess.org/*",
+        "https://chess.com/*",
+        "https://www.chess.com/*"
+      ]
+    }
+  ]
+}

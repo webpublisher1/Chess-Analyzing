@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111312">
+    <meta name="description" content="Analysez vos parties d'échecs avec Stockfish, à partir d'un PGN ou d'un pseudo public.">
+    <title>Échiquier — Analyse de parties</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="../lib/chess.bundle.js"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Échiquier, accueil">
+          <span class="brand-mark" aria-hidden="true">♞</span>
+          <span>échiquier<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-right">
+          <span class="engine-status"><span class="status-dot"></span>Stockfish 19</span>
+          <span class="top-link">Prêt pour GitHub Pages</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar">
+          <div class="eyebrow">VOTRE ESPACE</div>
+          <button class="nav-item active" type="button"><span class="nav-icon">⌗</span> Analyse de partie</button>
+          <div class="sidebar-rule"></div>
+          <div class="eyebrow">IMPORTER UNE PARTIE</div>
+          <div class="source-tabs" role="tablist" aria-label="Source de la partie">
+            <button class="source-tab active" id="tab-pgn" type="button" role="tab" aria-selected="true" aria-controls="source-pgn">PGN</button>
+            <button class="source-tab" id="tab-online" type="button" role="tab" aria-selected="false" aria-controls="source-online">En ligne</button>
+          </div>
+
+          <section class="source-panel" id="source-pgn" role="tabpanel" aria-labelledby="tab-pgn">
+            <label class="field-label" for="pgn-input">Collez votre partie</label>
+            <textarea id="pgn-input" spellcheck="false" placeholder='[Event "Partie amicale"]&#10;[White "Joueur 1"]&#10;[Black "Joueur 2"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'></textarea>
+            <p class="field-hint">Format PGN standard, avec ou sans commentaires.</p>
+            <button class="button button-primary full-width" id="load-pgn" type="button">Charger la partie <span aria-hidden="true">→</span></button>
+          </section>
+
+          <section class="source-panel hidden" id="source-online" role="tabpanel" aria-labelledby="tab-online" hidden>
+            <label class="field-label" for="platform">Plateforme</label>
+            <select id="platform" class="text-field">
+              <option value="lichess">Lichess</option>
+              <option value="chesscom">Chess.com</option>
+            </select>
+            <label class="field-label username-label" for="username">Pseudo du joueur</label>
+            <div class="search-row">
+              <input id="username" class="text-field" type="text" autocomplete="off" placeholder="ex. DrNykterstein">
+              <button class="button button-primary search-button" id="find-games" type="button" aria-label="Rechercher les parties">↵</button>
+            </div>
+            <p class="field-hint">Parties publiques récentes uniquement. Aucun mot de passe requis.</p>
+            <label class="field-label games-label" for="games-list">Parties récentes</label>
+            <select id="games-list" class="text-field" disabled>
+              <option value="">Recherchez un pseudo pour afficher les parties</option>
+            </select>
+            <button class="button button-secondary full-width" id="load-online-game" type="button" disabled>Charger cette partie <span aria-hidden="true">→</span></button>
+          </section>
+
+          <div class="sidebar-footer">
+            <span class="footer-icon">◎</span>
+            <span>Vos parties restent privées.<br>L'analyse tourne dans votre navigateur.</span>
+          </div>
+        </aside>
+
+        <section class="analysis-area" aria-label="Analyse de la partie">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">ESPACE D'ANALYSE</div>
+              <h1>Comprenez chaque coup.</h1>
+              <p>Un regard plus clair sur votre partie, coup après coup.</p>
+            </div>
+            <button class="button button-secondary analyze-button" id="analyze-game" type="button" disabled>
+              <span class="sparkle" aria-hidden="true">✳</span> Analyser la partie
+            </button>
+          </div>
+
+          <div class="game-strip" id="game-info">
+            <div class="player-card">
+              <span class="player-piece white-piece" aria-hidden="true">♔</span>
+              <div><span class="player-name" id="white-name">Blancs</span><span class="player-rating" id="white-detail">En attente d'une partie</span></div>
+            </div>
+            <span class="game-result" id="game-result">—</span>
+            <div class="player-card black-player">
+              <span class="player-piece black-piece" aria-hidden="true">♚</span>
+              <div><span class="player-name" id="black-name">Noirs</span><span class="player-rating" id="black-detail">Collez un PGN pour commencer</span></div>
+            </div>
+            <span class="game-meta" id="game-meta">AUCUNE PARTIE</span>
+          </div>
+
+          <div class="analysis-grid">
+            <section class="board-column" aria-label="Échiquier">
+              <div class="board-wrap">
+                <div class="board-coordinates" aria-hidden="true">
+                  <div class="rank-labels"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+                  <div class="chessboard" id="chessboard" role="img" aria-label="Échiquier vide"></div>
+                  <div class="file-labels"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+                </div>
+              </div>
+              <div class="board-controls">
+                <div class="move-controls">
+                  <button class="icon-button" id="first-move" type="button" aria-label="Début de partie" title="Début">|◀</button>
+                  <button class="icon-button" id="previous-move" type="button" aria-label="Coup précédent" title="Précédent">‹</button>
+                  <span class="move-counter" id="move-counter">— / —</span>
+                  <button class="icon-button" id="next-move" type="button" aria-label="Coup suivant" title="Suivant">›</button>
+                  <button class="icon-button" id="last-move" type="button" aria-label="Fin de partie" title="Fin">▶|</button>
+                </div>
+                <button class="icon-button flip-button" id="flip-board" type="button" aria-label="Retourner l'échiquier" title="Retourner l'échiquier">⇅</button>
+              </div>
+              <div class="move-advice hidden" id="move-advice" aria-live="polite"></div>
+              <div class="progress-wrap hidden" id="progress-wrap" aria-live="polite">
+                <div class="progress-heading"><span id="progress-label">Préparation de Stockfish…</span><span id="progress-count">0%</span></div>
+                <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+                <button id="cancel-analysis" class="cancel-button" type="button">Annuler l'analyse</button>
+              </div>
+            </section>
+
+            <section class="moves-panel" aria-label="Coups et annotations">
+              <div class="panel-heading">
+                <div><span class="eyebrow">VOTRE PARTIE</span><h2>Coups &amp; annotations</h2></div>
+                <span class="move-total" id="move-total">0 coups</span>
+              </div>
+              <div class="annotation-summary hidden" id="annotation-summary"></div>
+              <div class="move-list" id="move-list">
+                <div class="empty-state">
+                  <span class="empty-icon">♙</span>
+                  <strong>Votre échiquier vous attend</strong>
+                  <span>Collez un PGN ou importez une partie publique pour commencer.</span>
+                </div>
+              </div>
+              <div class="legend">
+                <span><i class="legend-dot brilliant"></i>Brillant</span>
+                <span><i class="legend-dot excellent"></i>Excellent</span>
+                <span><i class="legend-dot inaccuracy"></i>Imprécision</span>
+                <span><i class="legend-dot blunder"></i>Gaffe</span>
+              </div>
+            </section>
+          </div>
+          <footer class="page-footer">Propulsé par <strong>Stockfish 19</strong><span>·</span> Les évaluations sont indicatives et dépendent de la profondeur d'analyse.</footer>
+        </section>
+      </main>
+      <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </body>
+</html>
