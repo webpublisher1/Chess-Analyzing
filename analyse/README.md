@@ -17,9 +17,11 @@ Ouvrez ensuite [http://localhost:8000/analyse/](http://localhost:8000/analyse/).
 - Collez un PGN dans le panneau **PGN**, puis choisissez **Charger la partie**.
 - Ou sélectionnez Lichess / Chess.com, saisissez un pseudo public et importez une partie récente.
 - Lancez **Analyser la partie**. Stockfish évalue les positions localement dans le navigateur.
+- La barre indique l'évaluation du point de vue des Blancs et la flèche montre le meilleur coup dans la position sélectionnée.
+- Les bilans affichent la précision estimée et le décompte des catégories séparément pour les Blancs et les Noirs.
 - Cliquez sur un coup ou utilisez les flèches du clavier pour parcourir la partie.
 
-Les annotations sont des estimations dépendantes de la profondeur de recherche. La mention « brillant » est une heuristique basée sur un sacrifice matériel et l'écart entre les meilleures lignes ; elle n'est pas une étiquette officielle de Chess.com.
+Les annotations et la précision sont des estimations dépendantes de la profondeur de recherche. La mention « brillant » est une heuristique basée sur un sacrifice matériel et l'écart entre les meilleures lignes ; elle n'est pas une étiquette officielle de Chess.com.
 
 ## Déploiement
 

@@ -96,13 +96,33 @@
 
           <div class="analysis-grid">
             <section class="board-column" aria-label="Échiquier">
-              <div class="board-wrap">
-                <div class="board-coordinates" aria-hidden="true">
-                  <div class="rank-labels"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
-                  <div class="chessboard" id="chessboard" role="img" aria-label="Échiquier vide"></div>
-                  <div class="file-labels"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+              <div class="board-display">
+                <div class="evaluation-column">
+                  <span class="evaluation-score" id="evaluation-score">—</span>
+                  <div class="evaluation-bar" id="evaluation-bar" role="img" aria-label="Évaluation Stockfish">
+                    <div class="evaluation-fill" id="evaluation-fill"></div>
+                    <div class="evaluation-center"></div>
+                  </div>
+                  <span class="evaluation-zero">0</span>
+                </div>
+                <div class="board-wrap">
+                  <div class="board-coordinates" aria-hidden="true">
+                    <div class="rank-labels"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+                    <div class="board-surface">
+                      <div class="chessboard" id="chessboard" role="img" aria-label="Échiquier vide"></div>
+                      <svg class="board-arrow" id="best-move-arrow" viewBox="0 0 800 800" aria-hidden="true">
+                        <defs>
+                          <marker id="best-move-arrowhead" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto" markerUnits="userSpaceOnUse">
+                            <path d="M0,0 L8,4 L0,8 z"></path>
+                          </marker>
+                        </defs>
+                      </svg>
+                    </div>
+                    <div class="file-labels"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+                  </div>
                 </div>
               </div>
+              <div class="best-move-label hidden" id="best-move-label" aria-live="polite"></div>
               <div class="board-controls">
                 <div class="move-controls">
                   <button class="icon-button" id="first-move" type="button" aria-label="Début de partie" title="Début">|◀</button>
@@ -126,7 +146,24 @@
                 <div><span class="eyebrow">VOTRE PARTIE</span><h2>Coups &amp; annotations</h2></div>
                 <span class="move-total" id="move-total">0 coups</span>
               </div>
-              <div class="annotation-summary hidden" id="annotation-summary"></div>
+              <div class="annotation-summary hidden" id="annotation-summary">
+                <section class="player-summary" aria-label="Bilan des Blancs">
+                  <div class="summary-player-head">
+                    <span class="summary-player-name"><span aria-hidden="true">♔</span> Blancs</span>
+                    <span class="summary-accuracy" id="white-accuracy">—</span>
+                  </div>
+                  <span class="accuracy-caption">PRÉCISION ESTIMÉE</span>
+                  <div class="summary-breakdown" id="white-breakdown"></div>
+                </section>
+                <section class="player-summary" aria-label="Bilan des Noirs">
+                  <div class="summary-player-head">
+                    <span class="summary-player-name"><span aria-hidden="true">♚</span> Noirs</span>
+                    <span class="summary-accuracy" id="black-accuracy">—</span>
+                  </div>
+                  <span class="accuracy-caption">PRÉCISION ESTIMÉE</span>
+                  <div class="summary-breakdown" id="black-breakdown"></div>
+                </section>
+              </div>
               <div class="move-list" id="move-list">
                 <div class="empty-state">
                   <span class="empty-icon">♙</span>

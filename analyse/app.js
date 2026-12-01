@@ -250,6 +250,7 @@ function appendAnnotation(move) {
 
 function completeAnalysis(result) {
   currentGame.annotations = result.moves;
+  currentGame.positionEvaluations = result.positionEvaluations;
   renderMoveList();
   renderCurrentPosition();
   renderSummary(result.moves);
@@ -301,18 +302,30 @@ function addAnnotationToCell(cell, move) {
 }
 
 function renderSummary(moves) {
-  const counts = new Map();
-  for (const move of moves) counts.set(move.label, (counts.get(move.label) || 0) + 1);
+  const categories = ["Brillant", "Meilleur coup", "Excellent", "Très bon", "Imprécision", "Erreur", "Gaffe"];
   const summary = $("#annotation-summary");
-  summary.replaceChildren();
-  for (const label of ["Brillant", "Meilleur coup", "Excellent", "Imprécision", "Erreur", "Gaffe"]) {
-    if (!counts.has(label)) continue;
-    const chip = document.createElement("span");
-    chip.className = "summary-chip";
-    const count = document.createElement("strong");
-    count.textContent = String(counts.get(label));
-    chip.append(count, document.createTextNode(` ${label.toLowerCase()}`));
-    summary.append(chip);
+  for (const [color, breakdownId, accuracyId] of [
+    ["w", "#white-breakdown", "#white-accuracy"],
+    ["b", "#black-breakdown", "#black-accuracy"]
+  ]) {
+    const playerMoves = moves.filter((move) => move.color === color);
+    const breakdown = $(breakdownId);
+    breakdown.replaceChildren();
+    for (const label of categories) {
+      const count = playerMoves.filter((move) => move.label === label).length;
+      if (!count) continue;
+      const chip = document.createElement("span");
+      chip.className = `summary-chip ${tagClass(label)}`;
+      const amount = document.createElement("strong");
+      amount.textContent = String(count);
+      chip.append(amount, document.createTextNode(` ${label.toLowerCase()}`));
+      breakdown.append(chip);
+    }
+
+    const averageAccuracy = playerMoves.length
+      ? playerMoves.reduce((sum, move) => sum + move.accuracy, 0) / playerMoves.length
+      : null;
+    $(accuracyId).textContent = averageAccuracy === null ? "—" : `${Math.round(averageAccuracy)}%`;
   }
   summary.classList.remove("hidden");
 }
@@ -327,11 +340,19 @@ function showPosition(index) {
 function renderCurrentPosition() {
   if (!currentGame) {
     drawBoard(new ChessJS.Chess().board());
+    updatePositionEvaluation(null);
+    renderBestMove(null, null);
     return;
   }
   const position = new ChessJS.Chess(currentGame.positions[activeIndex]);
   const lastMove = currentGame.moves[activeIndex - 1];
   drawBoard(position.board(), lastMove);
+  const evaluation = currentGame.positionEvaluations?.[activeIndex];
+  updatePositionEvaluation(evaluation);
+  const bestMoveSan = evaluation
+    ? moveToSan(currentGame.positions[activeIndex], evaluation.bestMove)
+    : null;
+  renderBestMove(evaluation?.bestMove, bestMoveSan);
   $("#move-counter").textContent = `${activeIndex} / ${currentGame.moves.length}`;
   $("#previous-move").disabled = activeIndex <= 0;
   $("#next-move").disabled = activeIndex >= currentGame.moves.length;
@@ -345,6 +366,68 @@ function renderCurrentPosition() {
     advice.classList.remove("hidden");
   } else {
     advice.classList.add("hidden");
+  }
+}
+
+function updatePositionEvaluation(evaluation) {
+  const scoreElement = $("#evaluation-score");
+  const fillElement = $("#evaluation-fill");
+  const barElement = $("#evaluation-bar");
+  if (!evaluation) {
+    scoreElement.textContent = "—";
+    fillElement.style.height = "50%";
+    barElement.setAttribute("aria-label", "Évaluation Stockfish indisponible");
+    return;
+  }
+
+  const whiteChance = 100 / (1 + Math.exp(-0.00368208 * Math.max(-10000, Math.min(10000, evaluation.score * 100))));
+  scoreElement.textContent = formatEval(evaluation.score, "w");
+  fillElement.style.height = `${100 - whiteChance}%`;
+  barElement.setAttribute("aria-label", `Évaluation Stockfish : ${scoreElement.textContent} pour les Blancs`);
+}
+
+function renderBestMove(uci, san) {
+  const arrow = $("#best-move-arrow");
+  const label = $("#best-move-label");
+  arrow.querySelectorAll("line").forEach((line) => line.remove());
+  if (!uci || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+    label.textContent = "";
+    label.classList.add("hidden");
+    return;
+  }
+
+  const squareCenter = (square) => {
+    const file = square.charCodeAt(0) - 97;
+    const rank = Number(square[1]);
+    return {
+      x: (flipped ? 7 - file : file) * 100 + 50,
+      y: (flipped ? rank - 1 : 8 - rank) * 100 + 50
+    };
+  };
+  const from = squareCenter(uci.slice(0, 2));
+  const to = squareCenter(uci.slice(2, 4));
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("x1", String(from.x));
+  line.setAttribute("y1", String(from.y));
+  line.setAttribute("x2", String(to.x));
+  line.setAttribute("y2", String(to.y));
+  line.setAttribute("marker-end", "url(#best-move-arrowhead)");
+  arrow.append(line);
+  label.textContent = `Meilleur coup : ${san || uci}`;
+  label.classList.remove("hidden");
+}
+
+function moveToSan(fen, uci) {
+  if (!uci || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+  try {
+    const game = new ChessJS.Chess(fen);
+    return game.move({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      ...(uci[4] ? { promotion: uci[4] } : {})
+    })?.san || null;
+  } catch {
+    return null;
   }
 }
 
