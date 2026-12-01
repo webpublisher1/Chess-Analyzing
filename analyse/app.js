@@ -232,10 +232,7 @@ function appendAnnotation(move) {
   const cells = moveListElement.querySelectorAll(`[data-move-index="${move.index}"]`);
   for (const cell of cells) {
     cell.classList.add("annotated");
-    const tag = document.createElement("span");
-    tag.className = `move-tag ${tagClass(move.label)}`;
-    tag.textContent = shortLabel(move.label);
-    tag.title = move.tip;
+    const tag = createMoveBadge(move);
     cell.append(tag);
     const evalText = document.createElement("span");
     evalText.className = "move-eval";
@@ -290,10 +287,7 @@ function renderMoveList() {
 function addAnnotationToCell(cell, move) {
   cell.classList.add("annotated");
   cell.title = move.tip;
-  const tag = document.createElement("span");
-  tag.className = `move-tag ${tagClass(move.label)}`;
-  tag.textContent = shortLabel(move.label);
-  tag.title = move.tip;
+  const tag = createMoveBadge(move);
   const evalText = document.createElement("span");
   evalText.className = "move-eval";
   evalText.textContent = formatEval(move.evalAfter, move.color);
@@ -346,7 +340,8 @@ function renderCurrentPosition() {
   }
   const position = new ChessJS.Chess(currentGame.positions[activeIndex]);
   const lastMove = currentGame.moves[activeIndex - 1];
-  drawBoard(position.board(), lastMove);
+  const annotation = currentGame.annotations[activeIndex - 1];
+  drawBoard(position.board(), lastMove, annotation);
   const evaluation = currentGame.positionEvaluations?.[activeIndex];
   updatePositionEvaluation(evaluation);
   const bestMoveSan = evaluation
@@ -356,7 +351,6 @@ function renderCurrentPosition() {
   $("#move-counter").textContent = `${activeIndex} / ${currentGame.moves.length}`;
   $("#previous-move").disabled = activeIndex <= 0;
   $("#next-move").disabled = activeIndex >= currentGame.moves.length;
-  const annotation = currentGame.annotations[activeIndex - 1];
   const advice = $("#move-advice");
   if (annotation) {
     advice.replaceChildren();
@@ -431,7 +425,7 @@ function moveToSan(fen, uci) {
   }
 }
 
-function drawBoard(board, lastMove = null) {
+function drawBoard(board, lastMove = null, annotation = null) {
   const fragment = document.createDocumentFragment();
   const rows = flipped ? [...board].reverse() : board;
   const pieceSymbols = {
@@ -453,6 +447,9 @@ function drawBoard(board, lastMove = null) {
       if (piece) {
         square.textContent = pieceSymbols[`${piece.color}${piece.type}`];
         square.classList.add(piece.color === "w" ? "piece-white" : "piece-black");
+      }
+      if (lastMove?.to === squareName && annotation) {
+        square.append(createMoveBadge(annotation, "square-annotation"));
       }
       fragment.append(square);
     }
@@ -481,12 +478,25 @@ function formatEval(score, color) {
   return `${perspective > 0 ? "+" : ""}${perspective.toFixed(1)}`;
 }
 
-function shortLabel(label) {
+function moveSymbol(label) {
   return ({
-    "Meilleur coup": "Meilleur",
-    "Très bon": "Très bon",
-    "Imprécision": "Imprécision"
-  })[label] || label;
+    "Brillant": "!!",
+    "Meilleur coup": "★",
+    "Excellent": "!",
+    "Très bon": "✓",
+    "Imprécision": "?!",
+    "Erreur": "?",
+    "Gaffe": "??"
+  })[label] || "✓";
+}
+
+function createMoveBadge(move, className = "move-tag") {
+  const badge = document.createElement("span");
+  badge.className = `${className} ${tagClass(move.label)}`;
+  badge.textContent = moveSymbol(move.label);
+  badge.setAttribute("aria-label", move.label);
+  badge.title = `${move.label} : ${move.tip}`;
+  return badge;
 }
 
 function tagClass(label) {

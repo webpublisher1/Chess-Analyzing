@@ -10,8 +10,28 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css">
-    <script src="../lib/chess.bundle.js"></script>
-    <script type="module" src="./app.js"></script>
+    <script>
+      if (location.protocol === "file:") {
+        document.documentElement.classList.add("file-protocol");
+      } else {
+        const chess = document.createElement("script");
+        chess.src = "../lib/chess.bundle.js";
+        chess.onload = () => {
+          const app = document.createElement("script");
+          app.type = "module";
+          app.src = "./app.js";
+          document.head.append(app);
+        };
+        chess.onerror = () => {
+          const error = document.createElement("div");
+          error.className = "startup-error";
+          error.setAttribute("role", "alert");
+          error.textContent = "Impossible de charger la bibliothèque d’échecs. Vérifiez le serveur local puis actualisez la page.";
+          document.body.append(error);
+        };
+        document.head.append(chess);
+      }
+    </script>
   </head>
   <body>
     <div class="app-shell">
@@ -184,5 +204,16 @@
       </main>
       <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
     </div>
+    <main class="file-protocol-warning">
+      <section class="file-protocol-card" role="alert">
+        <div class="eyebrow">OUVERTURE LOCALE</div>
+        <h1>Ouvrez l’application via HTTP</h1>
+        <p>Chrome bloque les modules JavaScript et Stockfish quand cette page est ouverte en <code>file://</code>. Ce n’est pas une erreur de votre partie.</p>
+        <a class="button button-primary full-width" href="https://webpublisher1.github.io/Chess-Analyzing/analyse/">Ouvrir la version en ligne</a>
+        <p class="file-protocol-help">Pour utiliser une copie locale, lancez un serveur HTTP depuis la racine du dépôt :</p>
+        <code class="file-protocol-command">python -m http.server 8000</code>
+        <p class="file-protocol-help">Puis ouvrez <strong>http://localhost:8000/analyse/</strong>.</p>
+      </section>
+    </main>
   </body>
 </html>
