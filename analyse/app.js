@@ -41,6 +41,14 @@ $("#cancel-analysis").addEventListener("click", () => {
   analysis?.cancel();
   setProgress("Annulation…", 0, 1);
 });
+$("#evaluation-chart").addEventListener("click", (event) => {
+  if (!currentGame?.positionEvaluations?.length) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const viewX = ((event.clientX - rect.left) / rect.width) * 1000;
+  const positionCount = currentGame.positionEvaluations.length - 1;
+  const index = Math.round(((viewX - 42) / 942) * positionCount);
+  showPosition(Math.max(0, Math.min(positionCount, index)));
+});
 moveListElement.addEventListener("click", (event) => {
   const cell = event.target.closest("[data-move-index]");
   if (cell) showPosition(Number(cell.dataset.moveIndex) + 1);
@@ -174,6 +182,7 @@ function setGame(pgn) {
   renderCurrentPosition();
   $("#move-total").textContent = `${moves.length} demi-coups`;
   $("#annotation-summary").classList.add("hidden");
+  clearEvaluationChart();
   analyzeButton.disabled = Boolean(analysis);
   $("#progress-wrap").classList.add("hidden");
 }
@@ -251,6 +260,7 @@ function completeAnalysis(result) {
   renderMoveList();
   renderCurrentPosition();
   renderSummary(result.moves);
+  renderEvaluationChart();
   showToast("Analyse terminée. Sélectionnez un coup pour revoir la position et son conseil.");
 }
 
@@ -340,6 +350,7 @@ function showPosition(index) {
   activeIndex = Math.max(0, Math.min(currentGame.moves.length, index));
   renderMoveList();
   renderCurrentPosition();
+  renderEvaluationChart();
 }
 
 function renderCurrentPosition() {
@@ -389,6 +400,164 @@ function updatePositionEvaluation(evaluation) {
   scoreElement.textContent = formatEval(evaluation.score, "w");
   fillElement.style.height = `${100 - whiteChance}%`;
   barElement.setAttribute("aria-label", `Évaluation Stockfish : ${scoreElement.textContent} pour les Blancs`);
+}
+
+function clearEvaluationChart() {
+  $("#evaluation-chart-content").replaceChildren();
+  $("#evaluation-chart-empty").classList.remove("hidden");
+  $("#evaluation-chart-position").textContent = "Position initiale";
+}
+
+function renderEvaluationChart() {
+  const content = $("#evaluation-chart-content");
+  content.replaceChildren();
+  const evaluations = currentGame?.positionEvaluations;
+  if (!evaluations?.length) {
+    clearEvaluationChart();
+    return;
+  }
+
+  $("#evaluation-chart-empty").classList.add("hidden");
+  const left = 42;
+  const right = 984;
+  const top = 14;
+  const bottom = 146;
+  const plotHeight = bottom - top;
+  const plotWidth = right - left;
+  const positionCount = evaluations.length - 1;
+
+  const clampScore = (score) => Math.max(-10, Math.min(10, Number.isFinite(score) ? score : 0));
+  const scoreToY = (score) => top + ((10 - clampScore(score)) / 20) * plotHeight;
+  const positionToX = (index) => positionCount === 0
+    ? left + plotWidth / 2
+    : left + (index / positionCount) * plotWidth;
+
+  const definitions = svgElement("defs");
+  const gradient = svgElement("linearGradient", {
+    id: "evaluation-chart-gradient",
+    x1: "0",
+    y1: "0",
+    x2: "0",
+    y2: "1"
+  });
+  gradient.append(
+    svgStop("#b6cf84", "0%"),
+    svgStop("#e7e5d7", "50%"),
+    svgStop("#739267", "100%")
+  );
+  definitions.append(gradient);
+  content.append(definitions);
+
+  const levels = [
+    { score: 10, label: "+10" },
+    { score: 5, label: "+5" },
+    { score: 0, label: "0" },
+    { score: -5, label: "-5" },
+    { score: -10, label: "-10" }
+  ];
+  for (const level of levels) {
+    const y = scoreToY(level.score);
+    const label = svgElement("text", {
+      x: "34",
+      y: String(y + 4),
+      "text-anchor": "end",
+      class: "chart-label"
+    });
+    label.textContent = level.label;
+    content.append(label);
+
+    const gridLine = svgElement("line", {
+      x1: String(left),
+      y1: String(y),
+      x2: String(right),
+      y2: String(y),
+      class: "chart-guide"
+    });
+    content.append(gridLine);
+  }
+
+  const points = evaluations.map((evaluation, index) => ({
+    x: positionToX(index),
+    y: scoreToY(evaluation.score),
+    score: evaluation.score,
+    index
+  }));
+
+  if (points.length === 1) {
+    points.push({ ...points[0], x: right, index: positionCount });
+  }
+
+  const areaPoints = [
+    `${points[0].x},${bottom}`,
+    ...points.map((point) => `${point.x},${point.y}`),
+    `${points[points.length - 1].x},${bottom}`
+  ].join(" ");
+  content.append(svgElement("polygon", {
+    points: areaPoints,
+    class: "chart-area"
+  }));
+
+  content.append(svgElement("polyline", {
+    points: points.map((point) => `${point.x},${point.y}`).join(" "),
+    class: "chart-line"
+  }));
+
+  for (const point of points) {
+    const circle = svgElement("circle", {
+      cx: String(point.x),
+      cy: String(point.y),
+      r: "3",
+      class: "chart-point",
+      "data-position": String(point.index)
+    });
+    const title = svgElement("title");
+    title.textContent = `Position ${point.index} : ${formatChartEval(point.score)}`;
+    circle.append(title);
+    content.append(circle);
+  }
+
+  const activeIndex = Math.max(0, Math.min(positionCount, activeIndexValue()));
+  const activeScore = evaluations[activeIndex]?.score || 0;
+  const activeX = positionToX(activeIndex);
+  const activeY = scoreToY(activeScore);
+  content.append(svgElement("line", {
+    x1: String(activeX),
+    y1: String(top),
+    x2: String(activeX),
+    y2: String(bottom),
+    class: "chart-position-guide"
+  }));
+  content.append(svgElement("circle", {
+    cx: String(activeX),
+    cy: String(activeY),
+    r: "6",
+    class: "chart-current-point"
+  }));
+
+  const label = activeIndex === 0
+    ? "Position initiale"
+    : `Coup ${activeIndex} · ${formatChartEval(activeScore)}`;
+  $("#evaluation-chart-position").textContent = label;
+}
+
+function activeIndexValue() {
+  return activeIndex;
+}
+
+function formatChartEval(score) {
+  if (!Number.isFinite(score)) return "—";
+  if (Math.abs(score) >= 10000) return score > 0 ? "Mat pour les Blancs" : "Mat pour les Noirs";
+  return `${score > 0 ? "+" : ""}${score.toFixed(1)}`;
+}
+
+function svgElement(name, attributes = {}) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
+
+function svgStop(color, offset) {
+  return svgElement("stop", { offset, "stop-color": color });
 }
 
 function renderBestMove(uci, san) {

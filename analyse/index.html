@@ -205,6 +205,29 @@
               </div>
             </section>
           </div>
+          <section class="evaluation-chart-panel" aria-label="Évolution de l'évaluation">
+            <div class="evaluation-chart-heading">
+              <div>
+                <span class="eyebrow">ÉVALUATION DE LA PARTIE</span>
+                <h2>Évolution Stockfish</h2>
+              </div>
+              <span class="evaluation-chart-position" id="evaluation-chart-position">Position initiale</span>
+            </div>
+            <div class="evaluation-chart-wrap" id="evaluation-chart-wrap">
+              <svg class="evaluation-chart" id="evaluation-chart" viewBox="0 0 1000 180" role="img" aria-label="Graphique de l'évolution de l'évaluation pendant la partie">
+                <g class="chart-grid" aria-hidden="true">
+                  <line x1="42" y1="14" x2="984" y2="14"></line>
+                  <line x1="42" y1="58" x2="984" y2="58"></line>
+                  <line x1="42" y1="102" x2="984" y2="102"></line>
+                  <line x1="42" y1="146" x2="984" y2="146"></line>
+                </g>
+                <g class="chart-empty" id="evaluation-chart-empty">
+                  <text x="513" y="90" text-anchor="middle">Analysez la partie pour afficher l'évolution</text>
+                </g>
+                <g id="evaluation-chart-content"></g>
+              </svg>
+            </div>
+          </section>
           <footer class="page-footer">Propulsé par <strong>Stockfish 19</strong><span>·</span> Les évaluations sont indicatives et dépendent de la profondeur d'analyse.</footer>
         </section>
       </main>
