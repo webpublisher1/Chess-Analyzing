@@ -55,6 +55,12 @@ export class GameAnalysis {
         const theoreticalOpening = positions[0] === standardStartPosition
           ? getTheoreticalOpening(moves, index)
           : null;
+        const moveContext = describeMoveContext(
+          positions[index],
+          positions[index + 1],
+          move,
+          color
+        );
         const brilliant = isBest && loss <= 0.1 && scoreAfterPlayedMove >= -0.3
           && sacrificed >= 3 && gap >= 0.8;
         const veryGood = isBest && loss <= 0.15 && (
@@ -87,7 +93,8 @@ export class GameAnalysis {
           isBest,
           theoreticalOpening,
           label,
-          tip: moveTip(label, move, bestMoveSan, theoreticalOpening)
+          moveContext,
+          tip: moveTip(label, move, bestMoveSan, theoreticalOpening, loss, moveContext)
         };
         this.onMove(item);
         return item;
@@ -155,30 +162,45 @@ function classifyMove({ loss, isBest, brilliant, veryGood, theoretical, missedOp
   return "Gaffe";
 }
 
-function moveTip(label, move, bestMoveSan, theoreticalOpening) {
-  if (label === "Brillant") return "Un sacrifice validé par le moteur : la compensation tactique ou positionnelle maintient l'équilibre ou l'avantage.";
-  if (label === "Très bon coup") return "Coup critique : il trouve une ressource difficile, souvent la seule qui sauve ou redresse la position.";
-  if (label === "Théorique") return `Coup répertorié dans une ligne d'ouverture${theoreticalOpening ? ` (${theoreticalOpening})` : ""}.`;
-  if (label === "Occasion manquée") return `L'adversaire vient de laisser passer une occasion. ${bestMoveSan ? `${bestMoveSan} conservait un avantage décisif.` : "Une suite plus forte permettait de prendre un avantage décisif."}`;
-  if (label === "Gaffe") {
-    return `Ce coup laisse échapper une grande partie de l'avantage. ${bestMoveSan ? `Le moteur recommande ${bestMoveSan} ;` : "Avant de jouer,"} cherchez les menaces adverses et les pièces en prise.`;
+function moveTip(label, move, bestMoveSan, theoreticalOpening, loss, context) {
+  const reasons = [];
+  if (context.centre) reasons.push("ce coup occupe ou soutient une case centrale");
+  if (context.development) reasons.push(`il développe ${context.development}`);
+  if (context.castling) reasons.push("il met le roi à l'abri tout en activant la tour");
+  if (context.check) reasons.push("l'échec limite les réponses adverses");
+  if (context.capture) reasons.push(`la prise gagne environ ${context.capture} point${context.capture > 1 ? "s" : ""} de matériel`);
+  if (context.pawnAdvance) reasons.push("il gagne de l'espace pour vos pièces");
+
+  let result;
+  if (label === "Brillant") {
+    result = `${context.sacrifice ? "Excellent sacrifice" : "Coup brillant"} : ce coup sacrifie ou redirige du matériel tout en conservant une compensation tactique ou positionnelle suffisante.`;
+  } else if (label === "Très bon coup") {
+    result = "Coup décisif : il trouve une ressource critique qui améliore ou sauve nettement la position.";
+  } else if (label === "Théorique") {
+    result = `Coup théorique connu dans cette ouverture${theoreticalOpening ? ` : ${theoreticalOpening}` : ""}. Il suit une ligne d'ouverture reconnue.`;
+  } else if (label === "Occasion manquée") {
+    result = `Vous ne profitez pas d'une erreur adverse. ${bestMoveSan ? `${bestMoveSan} aurait créé un avantage décisif ;` : "Une suite plus forte était disponible ;"} examinez les captures gagnantes, les échecs et les menaces directes.`;
+  } else if (label === "Gaffe") {
+    result = `Grosse erreur : ce coup fait perdre environ ${formatPawns(loss)}. ${bestMoveSan ? `Vous auriez dû jouer ${bestMoveSan}, qui conserve une meilleure position.` : "La ligne adverse expose une menace que ce coup ne bloque pas."}`;
+  } else if (label === "Erreur") {
+    result = `Coup mauvais : il détériore la position d'environ ${formatPawns(loss)}. ${bestMoveSan ? `Une meilleure option était ${bestMoveSan}.` : "Une autre suite limitait mieux les menaces adverses."}`;
+  } else if (label === "Imprécision") {
+    result = `Légère imprécision : ce coup reste jouable, mais il laisse environ ${formatPawns(loss)} à l'adversaire. ${bestMoveSan ? `${bestMoveSan} était un peu plus précis.` : "Une alternative plus active était disponible."}`;
+  } else if (label === "Meilleur") {
+    result = "C'est le meilleur coup selon Stockfish : il optimise à la fois l'évaluation, les menaces et la sécurité.";
+  } else if (label === "Excellent") {
+    result = `Excellent coup : il conserve pratiquement tous les avantages du meilleur choix. L'écart avec ${bestMoveSan || "la meilleure ligne"} est faible, autour de ${formatPawns(loss)}.`;
+  } else if (label === "Bon") {
+    result = `Bon coup correct : il ne détériore pas beaucoup la position, mais il laisse une possibilité légèrement meilleure${bestMoveSan ? ` comme ${bestMoveSan}` : ""}.`;
+  } else {
+    result = "Coup solide. Vérifiez les menaces de l'adversaire et conservez vos pièces actives.";
   }
-  if (label === "Erreur") {
-    return `Une option plus précise était ${bestMoveSan || "disponible"}. Vérifiez les menaces adverses et les pièces sans défense avant de jouer.`;
-  }
-  if (label === "Imprécision") {
-    return `Le coup reste jouable, mais ${bestMoveSan ? `${bestMoveSan} conservait mieux la position.` : "une option plus forte était disponible."}`;
-  }
-  if (label === "Meilleur" && move.captured) return "Le moteur confirme ce coup comme le meilleur choix et vous gagnez du matériel.";
-  if (label === "Meilleur" && move.san.includes("+")) return "Le moteur confirme cet échec comme le meilleur choix dans la position.";
-  if (label === "Meilleur" && (move.san === "O-O" || move.san === "O-O-O")) return "Le moteur confirme ce roque comme le meilleur choix : le roi se met à l'abri et la tour s'active.";
-  if (label === "Meilleur") return "Le moteur considère ce coup comme le meilleur choix dans la position.";
-  if (label === "Excellent") return `Coup presque aussi bon que le meilleur : il conserve l'essentiel de la position.${bestMoveSan ? ` Le moteur préférait ${bestMoveSan}.` : ""}`;
-  if (label === "Bon") return `Coup correct qui détériore peu la position, mais ${bestMoveSan ? `${bestMoveSan} était meilleur.` : "une meilleure possibilité existait."}`;
-  if (move.captured) return `Après cette prise, vérifiez si la pièce peut être reprise. ${bestMoveSan ? `Le moteur préférait ${bestMoveSan}.` : ""}`.trim();
-  if (move.san.includes("+")) return `L'échec force une réponse, mais ${bestMoveSan ? `${bestMoveSan} était plus précis.` : "vérifiez les cases de fuite du roi."}`;
-  if (bestMoveSan) return `Le moteur préférait ${bestMoveSan}. Comparez les menaces créées et les pièces protégées dans les deux variantes.`;
-  return "Coup solide. Repérez la prochaine menace adverse et vérifiez les pièces sans défense.";
+
+  if (reasons.length) result += ` Pourquoi : ${reasons.join(", ").replace(/, ([^,]*)$/, " et $1")}.`;
+  if (context.kingSafety) result += ` ${context.kingSafety}`;
+  if (context.threat) result += ` Attention : ${context.threat}.`;
+  if (!/[.!]$/.test(result)) result += ".";
+  return result;
 }
 
 function material(board, color) {
@@ -200,6 +222,78 @@ function clamp(value, minimum, maximum) {
 function winChance(score) {
   const centipawns = clamp(score * 100, -10000, 10000);
   return 100 / (1 + Math.exp(-0.00368208 * centipawns));
+}
+
+function formatPawns(value) {
+  if (!Number.isFinite(value) || value <= 0.05) return "moins de 0,1 pion";
+  return `${value.toFixed(value >= 10 ? 0 : 1).replace(".", ",")} pion${value >= 1.95 ? "s" : ""}`;
+}
+
+function describeMoveContext(beforeFen, afterFen, move, color) {
+  const before = new ChessJS.Chess(beforeFen);
+  const after = new ChessJS.Chess(afterFen);
+  const centralSquares = new Set(["d4", "e4", "d5", "e5", "c4", "f4", "c5", "f5"]);
+  const centre = centralSquares.has(move.to);
+  const movedPiece = after.get(move.to);
+  const developmentNames = { n: "le cavalier", b: "le fou", r: "la tour", q: "la dame" };
+  let development = null;
+  if (movedPiece && developmentNames[movedPiece.type]) {
+    const originalRank = color === "w" ? "1" : "8";
+    const rank = move.from[1];
+    if (rank === originalRank) development = developmentNames[movedPiece.type];
+  }
+
+  const castling = move.san === "O-O" || move.san === "O-O-O";
+  const check = move.san.includes("+") || move.san.includes("#");
+  const capture = move.captured ? PIECE_VALUES[move.captured] || 0 : 0;
+  const pawnAdvance = movedPiece?.type === "p" && move.to[1] !== move.from[1];
+  const sacrifice = !move.captured && PIECE_VALUES[movedPiece?.type] >= 3
+    && centralSquares.has(move.to);
+
+  let kingSafety = null;
+  if (castling) {
+    kingSafety = "Le roi est maintenant à l'abri derrière ses pions et la tour participe à l'échange.";
+  } else {
+    const kingSquare = findKingSquare(after.board(), color);
+    if (kingSquare && (kingSquare[1] === "1" || kingSquare[1] === "8")) {
+      kingSafety = "Le roi reste placé derrière sa structure de pions.";
+    }
+  }
+
+  let threat = null;
+  try {
+    if (typeof after.isCheckmate === "function" && after.isCheckmate()) {
+      threat = "la position est maintenant mat";
+    } else if (typeof after.isCheck === "function" && after.isCheck()) {
+      threat = "le roi adverse est obligé de répondre à cet échec";
+    }
+  } catch {
+    threat = null;
+  }
+
+  return {
+    centre,
+    development,
+    castling,
+    check,
+    capture,
+    pawnAdvance,
+    sacrifice,
+    kingSafety,
+    threat
+  };
+}
+
+function findKingSquare(board, color) {
+  for (let row = 0; row < board.length; row += 1) {
+    for (let column = 0; column < board[row].length; column += 1) {
+      const piece = board[row][column];
+      if (piece?.type === "k" && piece.color === color) {
+        return `${String.fromCharCode(97 + column)}${8 - row}`;
+      }
+    }
+  }
+  return null;
 }
 
 function moveToSan(fen, uci) {
