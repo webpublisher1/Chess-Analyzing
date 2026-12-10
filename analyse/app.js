@@ -260,7 +260,19 @@ function completeAnalysis(result) {
   renderMoveList();
   renderCurrentPosition();
   renderSummary(result.moves);
-  renderEvaluationChart();
+  window.requestAnimationFrame(() => {
+    try {
+      renderEvaluationChart();
+      const chartPanel = $(".evaluation-chart-panel");
+      const chartRect = chartPanel?.getBoundingClientRect();
+      if (chartRect && (chartRect.top >= window.innerHeight || chartRect.bottom <= 0)) {
+        chartPanel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    } catch (error) {
+      clearEvaluationChart();
+      showToast("L'analyse est terminée, mais le graphique n'a pas pu être dessiné.", true);
+    }
+  });
   showToast("Analyse terminée. Sélectionnez un coup pour revoir la position et son conseil.");
 }
 

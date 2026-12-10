@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./styles.css?v=20261210-chartfix">
     <script>
       if (location.protocol === "file:") {
         document.documentElement.classList.add("file-protocol");
@@ -19,7 +19,7 @@
         chess.onload = () => {
           const app = document.createElement("script");
           app.type = "module";
-          app.src = "./app.js";
+          app.src = "./app.js?v=20261210-chartfix";
           document.head.append(app);
         };
         chess.onerror = () => {
@@ -159,6 +159,29 @@
                 <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
                 <button id="cancel-analysis" class="cancel-button" type="button">Annuler l'analyse</button>
               </div>
+              <section class="evaluation-chart-panel" aria-label="Évolution de l'évaluation">
+                <div class="evaluation-chart-heading">
+                  <div>
+                    <span class="eyebrow">ÉVALUATION DE LA PARTIE</span>
+                    <h2>Évolution Stockfish</h2>
+                  </div>
+                  <span class="evaluation-chart-position" id="evaluation-chart-position">Position initiale</span>
+                </div>
+                <div class="evaluation-chart-wrap" id="evaluation-chart-wrap">
+                  <svg class="evaluation-chart" id="evaluation-chart" viewBox="0 0 1000 180" role="img" aria-label="Graphique de l'évolution de l'évaluation pendant la partie">
+                    <g class="chart-grid" aria-hidden="true">
+                      <line x1="42" y1="14" x2="984" y2="14"></line>
+                      <line x1="42" y1="58" x2="984" y2="58"></line>
+                      <line x1="42" y1="102" x2="984" y2="102"></line>
+                      <line x1="42" y1="146" x2="984" y2="146"></line>
+                    </g>
+                    <g class="chart-empty" id="evaluation-chart-empty">
+                      <text x="513" y="90" text-anchor="middle">Analysez la partie pour afficher l'évolution</text>
+                    </g>
+                    <g id="evaluation-chart-content"></g>
+                  </svg>
+                </div>
+              </section>
             </section>
 
             <section class="moves-panel" aria-label="Coups et annotations">
@@ -205,29 +228,6 @@
               </div>
             </section>
           </div>
-          <section class="evaluation-chart-panel" aria-label="Évolution de l'évaluation">
-            <div class="evaluation-chart-heading">
-              <div>
-                <span class="eyebrow">ÉVALUATION DE LA PARTIE</span>
-                <h2>Évolution Stockfish</h2>
-              </div>
-              <span class="evaluation-chart-position" id="evaluation-chart-position">Position initiale</span>
-            </div>
-            <div class="evaluation-chart-wrap" id="evaluation-chart-wrap">
-              <svg class="evaluation-chart" id="evaluation-chart" viewBox="0 0 1000 180" role="img" aria-label="Graphique de l'évolution de l'évaluation pendant la partie">
-                <g class="chart-grid" aria-hidden="true">
-                  <line x1="42" y1="14" x2="984" y2="14"></line>
-                  <line x1="42" y1="58" x2="984" y2="58"></line>
-                  <line x1="42" y1="102" x2="984" y2="102"></line>
-                  <line x1="42" y1="146" x2="984" y2="146"></line>
-                </g>
-                <g class="chart-empty" id="evaluation-chart-empty">
-                  <text x="513" y="90" text-anchor="middle">Analysez la partie pour afficher l'évolution</text>
-                </g>
-                <g id="evaluation-chart-content"></g>
-              </svg>
-            </div>
-          </section>
           <footer class="page-footer">Propulsé par <strong>Stockfish 19</strong><span>·</span> Les évaluations sont indicatives et dépendent de la profondeur d'analyse.</footer>
         </section>
       </main>
