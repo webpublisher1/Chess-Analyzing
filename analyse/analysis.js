@@ -1,5 +1,6 @@
 import { StockfishClient } from "./stockfish-client.js";
 import { getTheoreticalOpening } from "./opening-book.js";
+import { buildCoachRemark } from "./coach.js";
 
 const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -94,7 +95,14 @@ export class GameAnalysis {
           theoreticalOpening,
           label,
           moveContext,
-          tip: moveTip(label, move, bestMoveSan, theoreticalOpening, loss, moveContext)
+          tip: buildCoachRemark({
+            label,
+            move,
+            bestMoveSan,
+            theoreticalOpening,
+            loss,
+            context: moveContext
+          })
         };
         this.onMove(item);
         return item;
@@ -160,47 +168,6 @@ function classifyMove({ loss, isBest, brilliant, veryGood, theoretical, missedOp
   if (missedOpportunity) return "Occasion manquée";
   if (loss <= 1.2) return "Erreur";
   return "Gaffe";
-}
-
-function moveTip(label, move, bestMoveSan, theoreticalOpening, loss, context) {
-  const reasons = [];
-  if (context.centre) reasons.push("ce coup occupe ou soutient une case centrale");
-  if (context.development) reasons.push(`il développe ${context.development}`);
-  if (context.castling) reasons.push("il met le roi à l'abri tout en activant la tour");
-  if (context.check) reasons.push("l'échec limite les réponses adverses");
-  if (context.capture) reasons.push(`la prise gagne environ ${context.capture} point${context.capture > 1 ? "s" : ""} de matériel`);
-  if (context.pawnAdvance) reasons.push("il gagne de l'espace pour vos pièces");
-
-  let result;
-  if (label === "Brillant") {
-    result = `${context.sacrifice ? "Excellent sacrifice" : "Coup brillant"} : ce coup sacrifie ou redirige du matériel tout en conservant une compensation tactique ou positionnelle suffisante.`;
-  } else if (label === "Très bon coup") {
-    result = "Coup décisif : il trouve une ressource critique qui améliore ou sauve nettement la position.";
-  } else if (label === "Théorique") {
-    result = `Coup théorique connu dans cette ouverture${theoreticalOpening ? ` : ${theoreticalOpening}` : ""}. Il suit une ligne d'ouverture reconnue.`;
-  } else if (label === "Occasion manquée") {
-    result = `Vous ne profitez pas d'une erreur adverse. ${bestMoveSan ? `${bestMoveSan} aurait créé un avantage décisif ;` : "Une suite plus forte était disponible ;"} examinez les captures gagnantes, les échecs et les menaces directes.`;
-  } else if (label === "Gaffe") {
-    result = `Grosse erreur : ce coup fait perdre environ ${formatPawns(loss)}. ${bestMoveSan ? `Vous auriez dû jouer ${bestMoveSan}, qui conserve une meilleure position.` : "La ligne adverse expose une menace que ce coup ne bloque pas."}`;
-  } else if (label === "Erreur") {
-    result = `Coup mauvais : il détériore la position d'environ ${formatPawns(loss)}. ${bestMoveSan ? `Une meilleure option était ${bestMoveSan}.` : "Une autre suite limitait mieux les menaces adverses."}`;
-  } else if (label === "Imprécision") {
-    result = `Légère imprécision : ce coup reste jouable, mais il laisse environ ${formatPawns(loss)} à l'adversaire. ${bestMoveSan ? `${bestMoveSan} était un peu plus précis.` : "Une alternative plus active était disponible."}`;
-  } else if (label === "Meilleur") {
-    result = "C'est le meilleur coup selon Stockfish : il optimise à la fois l'évaluation, les menaces et la sécurité.";
-  } else if (label === "Excellent") {
-    result = `Excellent coup : il conserve pratiquement tous les avantages du meilleur choix. L'écart avec ${bestMoveSan || "la meilleure ligne"} est faible, autour de ${formatPawns(loss)}.`;
-  } else if (label === "Bon") {
-    result = `Bon coup correct : il ne détériore pas beaucoup la position, mais il laisse une possibilité légèrement meilleure${bestMoveSan ? ` comme ${bestMoveSan}` : ""}.`;
-  } else {
-    result = "Coup solide. Vérifiez les menaces de l'adversaire et conservez vos pièces actives.";
-  }
-
-  if (reasons.length) result += ` Pourquoi : ${reasons.join(", ").replace(/, ([^,]*)$/, " et $1")}.`;
-  if (context.kingSafety) result += ` ${context.kingSafety}`;
-  if (context.threat) result += ` Attention : ${context.threat}.`;
-  if (!/[.!]$/.test(result)) result += ".";
-  return result;
 }
 
 function material(board, color) {

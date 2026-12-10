@@ -295,7 +295,7 @@ function renderMoveList() {
       cell.dataset.moveIndex = String(moveIndex);
       const san = document.createElement("span");
       san.className = "move-san";
-      san.textContent = move.san;
+      appendFormattedSan(san, move.san);
       cell.append(san);
       const annotation = currentGame.annotations[moveIndex];
       if (annotation) addAnnotationToCell(cell, annotation);
@@ -389,8 +389,10 @@ function renderCurrentPosition() {
   if (annotation) {
     advice.replaceChildren();
     const title = document.createElement("strong");
-    title.textContent = `${annotation.label} · ${annotation.san}`;
-    advice.append(title, document.createTextNode(annotation.tip));
+    title.append(document.createTextNode(`${annotation.label} · `));
+    appendFormattedSan(title, annotation.san);
+    advice.append(title);
+    appendFormattedCoachText(advice, annotation.tip);
     advice.classList.remove("hidden");
   } else {
     advice.classList.add("hidden");
@@ -599,7 +601,8 @@ function renderBestMove(uci, san) {
   line.setAttribute("y2", String(to.y));
   line.setAttribute("marker-end", "url(#best-move-arrowhead)");
   arrow.append(line);
-  label.textContent = `Meilleur coup : ${san || uci}`;
+  label.replaceChildren(document.createTextNode("Meilleur coup : "));
+  appendFormattedSan(label, san || uci);
   label.classList.remove("hidden");
 }
 
@@ -668,6 +671,41 @@ function formatEval(score, color) {
   const perspective = color === "w" ? score : -score;
   if (Math.abs(perspective) >= 9900) return perspective > 0 ? "M+" : "M−";
   return `${perspective > 0 ? "+" : ""}${perspective.toFixed(1)}`;
+}
+
+const SAN_PIECE_ENTITIES = {
+  K: { entity: "&#9812;", name: "roi" },
+  Q: { entity: "&#9813;", name: "dame" },
+  R: { entity: "&#9814;", name: "tour" },
+  B: { entity: "&#9815;", name: "fou" },
+  N: { entity: "&#9816;", name: "cavalier" },
+  P: { entity: "&#9817;", name: "pion" }
+};
+
+function appendFormattedSan(container, san) {
+  if (!san) return;
+  const piece = SAN_PIECE_ENTITIES[san[0]];
+  if (!piece || !/^[KQRBN]/.test(san)) {
+    container.append(document.createTextNode(san));
+    return;
+  }
+  const symbol = document.createElement("span");
+  symbol.className = "san-piece";
+  symbol.title = piece.name;
+  symbol.setAttribute("aria-label", piece.name);
+  symbol.innerHTML = piece.entity;
+  container.append(symbol, document.createTextNode(san.slice(1)));
+}
+
+function appendFormattedCoachText(container, text) {
+  const sanPattern = /\b(?:O-O(?:-O)?[+#]?|[KQRBN](?:[a-h][1-8]?|[1-8]?x?[a-h][1-8]|x[a-h][1-8]|[a-h]x[a-h][1-8])(?:=[QRBN])?[+#]?|[a-h]x?[a-h][1-8](?:=[QRBN])?[+#]?)\b/g;
+  let cursor = 0;
+  for (const match of text.matchAll(sanPattern)) {
+    container.append(document.createTextNode(text.slice(cursor, match.index)));
+    appendFormattedSan(container, match[0]);
+    cursor = match.index + match[0].length;
+  }
+  container.append(document.createTextNode(text.slice(cursor)));
 }
 
 function moveSymbol(label) {
